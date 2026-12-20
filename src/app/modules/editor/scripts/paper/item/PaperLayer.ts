@@ -414,6 +414,10 @@ function newVectorLayerItem(vl: VectorLayer): paper.Item {
       : undefined;
     const pathData = layer.pathData ? layer.pathData.getPathString() : '';
     const fillRule = layer.fillType === 'evenOdd' ? 'evenodd' : 'nonzero';
+    // A path trimmed to zero length draws nothing on Android. Without this, the
+    // [0, length] dash still paints a round or square cap as a stray dot.
+    const isTrimmedAway = trimPathStart === trimPathEnd;
+    const stroke = isTrimmedAway ? undefined : parseAndroidColor(strokeColor, strokeAlpha);
     // Multi-subpath fills (e.g. a shape with a hole, like a gear's center) must
     // use a CompoundPath: a single paper.Path is one subpath, so given
     // multi-subpath data it bridges the subpaths with a connecting line (and the
@@ -430,7 +434,7 @@ function newVectorLayerItem(vl: VectorLayer): paper.Item {
         data: { id: layer.id },
         pathData,
         fillColor: parseAndroidColor(fillColor, fillAlpha),
-        strokeColor: parseAndroidColor(strokeColor, strokeAlpha),
+        strokeColor: stroke,
         strokeWidth: layer.strokeWidth,
         miterLimit: layer.strokeMiterLimit,
         strokeJoin: layer.strokeLinejoin,
@@ -447,7 +451,7 @@ function newVectorLayerItem(vl: VectorLayer): paper.Item {
       data: { id: layer.id },
       pathData,
       fillColor: parseAndroidColor(fillColor, fillAlpha),
-      strokeColor: parseAndroidColor(strokeColor, strokeAlpha),
+      strokeColor: stroke,
       strokeWidth: layer.strokeWidth,
       miterLimit: layer.strokeMiterLimit,
       strokeJoin: layer.strokeLinejoin,
