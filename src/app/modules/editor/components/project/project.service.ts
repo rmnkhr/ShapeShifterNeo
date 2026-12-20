@@ -24,10 +24,12 @@ export class ProjectService {
     return this.http
       .get(url)
       .toPromise()
-      .then(response => {
-        const jsonObj = response;
-        const { vectorLayer, animation, hiddenLayerIds } = FileExportService.fromJSON(jsonObj);
-        return ModelUtil.regenerateModelIds(vectorLayer, animation, hiddenLayerIds) as Project;
-      });
+      .then(response => this.parseProject(response));
+  }
+
+  /** Builds a project from a parsed .shapeshifter JSON object. */
+  parseProject(jsonObj: any): Project {
+    const { vectorLayer, animation, hiddenLayerIds } = FileExportService.fromJSON(jsonObj);
+    return ModelUtil.regenerateModelIds(vectorLayer, animation, hiddenLayerIds) as Project;
   }
 }
