@@ -178,6 +178,39 @@ export class RootComponent extends DestroyableMixin() implements OnInit, AfterVi
           );
         });
     }
+
+    const hashProject = getHashParameter('project');
+    if (hashProject) {
+      this.openProjectFromHash(hashProject);
+    }
+  }
+
+  /**
+   * Opens a project carried in the link itself: `#project=<data>`, where data is
+   * the .shapeshifter JSON, deflate-raw compressed and base64url encoded. Used by
+   * Vector Motion Kit's "Edit in NeoShapeShifter". The fragment never reaches a
+   * server, and it is removed from the address bar once read.
+   */
+  private openProjectFromHash(data: string) {
+    const url = new URL(window.location.href);
+    url.hash = '';
+    window.history.replaceState(window.history.state, '', url.toString());
+
+    decodeProject(data)
+      .then(json => {
+        const { vectorLayer, animation, hiddenLayerIds } = this.demoService.parseProject(
+          JSON.parse(json),
+        );
+        this.store.dispatch(new ResetWorkspace(vectorLayer, animation, hiddenLayerIds));
+      })
+      .catch(e => {
+        console.warn('Failed to open the project from the link', e);
+        this.snackBarService.show(
+          `There was a problem loading the NeoShapeShifter project`,
+          'Dismiss',
+          Duration.Long,
+        );
+      });
   }
 
   ngOnDestroy() {
@@ -253,4 +286,23 @@ function getUrlParameter(name: string) {
   const regex = new RegExp('[\\?&]' + name + '=([^&#]*)');
   const results = regex.exec(location.search);
   return results === null ? '' : decodeURIComponent(results[1].replace(/\+/g, ' '));
+}
+
+function getHashParameter(name: string) {
+  const params = new URLSearchParams(location.hash.replace(/^#/, ''));
+  return params.get(name) || '';
+}
+
+/** base64url → deflate-raw → UTF-8 text. */
+async function decodeProject(data: string): Promise<string> {
+  const b64 = data.replace(/-/g, '+').replace(/_/g, '/');
+  const binary = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  const stream = new Blob([bytes])
+    .stream()
+    .pipeThrough(new (window as any).DecompressionStream('deflate-raw'));
+  return new Response(stream).text();
 }
